@@ -1,0 +1,42 @@
+{
+  "name": "suivi-succession-app",
+  "version": "1.0.1",
+  "description": "Application de suivi des dossiers de succession.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^25.0.0",
+    "electron-builder": "^24.6.3"
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2",
+    "firebase": "^9.9.3"
+  },
+  "build": {
+    "appId": "com.alexandre.suivi-succession",
+    "productName": "Suivi de Succession",
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "login.html",
+      "welcome.html",
+      "dossiers.html",
+      "agenda.html",
+      "icon.ico"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}

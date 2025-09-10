@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Tous les dossiers - Suivi de Succession</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        :root {
+            --primary-blue: #005f8a;
+            --dark-blue: #00334a;
+            --dark-grey: #212529;
+            --medium-grey: #6c757d;
+            --light-grey: #e9ecef;
+            --lighter-grey: #f8f9fa;
+            --white: #ffffff;
+            --shadow-light: rgba(0, 0, 0, 0.05);
+            --shadow-medium: rgba(0, 0, 0, 0.1);
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            background: linear-gradient(135deg, var(--dark-blue) 0%, var(--primary-blue) 100%);
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+        .main-content {
+            background-color: var(--white);
+            border-radius: 12px;
+            box-shadow: 0 10px 30px var(--shadow-medium);
+            padding: 40px;
+            width: 100%;
+            max-width: 1100px;
+            color: var(--dark-grey);
+        }
+        .header-section {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            border-bottom: 2px solid var(--light-grey);
+            padding-bottom: 20px;
+        }
+        .header-section h1 {
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--primary-blue);
+            margin: 0;
+        }
+        button.nav-btn {
+            background-color: var(--medium-grey);
+            color: var(--white);
+            border: none;
+            padding: 10px 20px;
+            font-size: 14px;
+            font-weight: 500;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        button.nav-btn:hover { background-color: var(--dark-grey); }
+        .controls-section {
+            display: grid;
+            grid-template-columns: 1fr auto auto auto;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        #search-bar, .filter-select {
+            padding: 12px 18px;
+            font-size: 16px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background-color: var(--lighter-grey);
+        }
+        #dossier-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+        .dossier-card { background-color: var(--lighter-grey); border: 1px solid var(--border-color); border-radius: 10px; padding: 20px; cursor: pointer; transition: all 0.25s ease-in-out; box-shadow: 0 2px 8px var(--shadow-light); position: relative; overflow: hidden; }
+        .dossier-card:hover { transform: translateY(-5px); box-shadow: 0 10px 25px var(--shadow-medium); border-color: var(--primary-blue); }
+        .dossier-card h3 { font-size: 18px; margin: 0 0 8px 0; color: var(--primary-blue); font-weight: 600; }
+        .dossier-card p { margin: 0 0 4px 0; color: var(--medium-grey); font-size: 13px; line-height: 1.5; }
+        .empty-state { font-size: 16px; color: var(--medium-grey); text-align: center; margin-top: 30px; padding: 20px; border: 1px dashed var(--border-color); border-radius: 8px; background-color: var(--lighter-grey); }
+        
+        .dossier-status {
+            position: absolute; top: 15px; right: -45px;
+            background-color: var(--medium-grey); color: white;
+            padding: 4px 50px; font-size: 10px; font-weight: 600;
+            transform: rotate(45deg); text-align: center;
+        }
+        .status-Nouveau { background-color: #5bc0de; }
+        .status-En-cours { background-color: #f0ad4e; }
+        .status-En-attente { background-color: #337ab7; }
+        .status-Clôturé { background-color: #5cb85c; }
+        .status-Archivé { background-color: var(--medium-grey); }
+    </style>
+</head>
+<body>
+    <div class="main-content">
+        <div class="header-section">
+            <h1>Tous les dossiers</h1>
+            <div>
+                <button id="agenda-btn" class="nav-btn" style="margin-right: 10px;">🗓️ Agenda</button>
+                <button id="back-to-welcome" class="nav-btn">⬅️ Retour à l'accueil</button>
+            </div>
+        </div>
+
+        <div class="controls-section">
+            <input type="text" id="search-bar" placeholder="Rechercher un dossier...">
+            <select id="filter-clerc" class="filter-select">
+                <option value="all">Tous les clercs</option>
+                <option value="Alexandre TOLEDANO">Alexandre TOLEDANO</option>
+                <option value="Fatou SANE">Fatou SANE</option>
+                <option value="Julie VENUAT">Julie VENUAT</option>
+                 <option value="Non assigné">Non assigné</option>
+            </select>
+            <select id="filter-statut" class="filter-select">
+                <option value="all">Tous les statuts</option>
+                <option value="Nouveau">Nouveau</option>
+                <option value="En cours">En cours</option>
+                <option value="En attente">En attente signature</option>
+                <option value="Clôturé">Clôturé</option>
+                <option value="Archivé">Archivé</option>
+            </select>
+            <select id="sort-dossiers" class="filter-select">
+                <option value="mod-desc">Trier par : Modifié récemment</option>
+                <option value="mod-asc">Trier par : Modifié anciennement</option>
+                <option value="name-asc">Trier par : Nom (A-Z)</option>
+                <option value="name-desc">Trier par : Nom (Z-A)</option>
+            </select>
+        </div>
+
+        <div>
+            <p id="loading-message" class="empty-state">Chargement des dossiers...</p>
+            <p id="no-results-message" class="empty-state" style="display: none;">Aucun dossier ne correspond à vos critères.</p>
+            <div id="dossier-list"></div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const listContainer = document.getElementById('dossier-list');
+            const searchBar = document.getElementById('search-bar');
+            const clercFilter = document.getElementById('filter-clerc');
+            const statutFilter = document.getElementById('filter-statut');
+            const sortSelect = document.getElementById('sort-dossiers');
+            const loadingMsg = document.getElementById('loading-message');
+            const noResultsMsg = document.getElementById('no-results-message');
+            const backBtn = document.getElementById('back-to-welcome');
+            const agendaBtn = document.getElementById('agenda-btn');
+
+            let allDossiers = [];
+
+            function renderDossiers() {
+                listContainer.innerHTML = '';
+                noResultsMsg.style.display = 'none';
+
+                const searchTerm = searchBar.value.toLowerCase();
+                const selectedClerc = clercFilter.value;
+                const selectedStatut = statutFilter.value;
+                const sortMethod = sortSelect.value;
+
+                let filteredDossiers = allDossiers.filter(dossier => {
+                    const clerc = dossier.info_notaire_clerc || 'Non assigné';
+                    const statut = dossier.info_statut_dossier || 'Nouveau';
+                    
+                    const matchesSearch = (dossier.info_nom_dossier || '').toLowerCase().includes(searchTerm) || clerc.toLowerCase().includes(searchTerm);
+                    const matchesClerc = (selectedClerc === 'all' || clerc === selectedClerc);
+                    const matchesStatut = (selectedStatut === 'all' || statut === selectedStatut);
+
+                    return matchesSearch && matchesClerc && matchesStatut;
+                });
+
+                filteredDossiers.sort((a, b) => {
+                    const nameA = a.info_nom_dossier || '';
+                    const nameB = b.info_nom_dossier || '';
+                    const modA = new Date(a.derniere_modification).getTime();
+                    const modB = new Date(b.derniere_modification).getTime();
+
+                    switch(sortMethod) {
+                        case 'name-asc': return nameA.localeCompare(nameB);
+                        case 'name-desc': return nameB.localeCompare(nameA);
+                        case 'mod-asc': return modA - modB;
+                        case 'mod-desc': default: return modB - modA;
+                    }
+                });
+
+                if (filteredDossiers.length === 0) {
+                    noResultsMsg.style.display = 'block';
+                    return;
+                }
+
+                filteredDossiers.forEach(dossier => {
+                    const card = document.createElement('div');
+                    card.className = 'dossier-card';
+                    
+                    const statut = dossier.info_statut_dossier || 'Nouveau';
+                    const statutClass = `status-${statut.replace(' ', '-')}`;
+
+                    card.innerHTML = `
+                        <div class="dossier-status ${statutClass}">${statut}</div>
+                        <h3>${dossier.info_nom_dossier || 'Dossier sans nom'}</h3>
+                        <p><strong>Clerc :</strong> ${dossier.info_notaire_clerc || 'Non assigné'}</p>
+                        <p><strong>Modifié le :</strong> ${dossier.derniere_modification ? new Date(dossier.derniere_modification).toLocaleString('fr-FR') : 'Jamais'}</p>
+                    `;
+                    card.addEventListener('click', () => {
+                        const currentUser = dossier.info_notaire_clerc || 'Alexandre TOLEDANO';
+                        window.electronAPI.navigate({ dossierId: dossier._id, user: currentUser });
+                    });
+                    listContainer.appendChild(card);
+                });
+            }
+
+            async function initialize() {
+                allDossiers = await window.electronAPI.getDossiers();
+                loadingMsg.style.display = 'none';
+                renderDossiers();
+            }
+
+            searchBar.addEventListener('input', renderDossiers);
+            clercFilter.addEventListener('change', renderDossiers);
+            statutFilter.addEventListener('change', renderDossiers);
+            sortSelect.addEventListener('change', renderDossiers);
+            backBtn.addEventListener('click', () => window.electronAPI.goToWelcome());
+            agendaBtn.addEventListener('click', () => window.electronAPI.goToAgenda());
+
+            initialize();
+        });
+    </script>
+</body>
+</html>

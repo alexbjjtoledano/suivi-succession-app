@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Agenda des rappels - Suivi de Succession</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        :root {
+            --primary-blue: #005f8a;
+            --dark-blue: #00334a;
+            --dark-grey: #212529;
+            --medium-grey: #6c757d;
+            --light-grey: #e9ecef;
+            --lighter-grey: #f8f9fa;
+            --white: #ffffff;
+        }
+        body {
+            font-family: 'Inter', sans-serif; margin: 0; background: linear-gradient(135deg, var(--dark-blue) 0%, var(--primary-blue) 100%);
+            display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; padding: 40px 20px;
+        }
+        .main-content {
+            background-color: var(--white); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            padding: 40px; width: 100%; max-width: 900px; color: var(--dark-grey);
+        }
+        .header-section {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 25px; border-bottom: 2px solid var(--light-grey); padding-bottom: 20px;
+        }
+        .header-section h1 { font-size: 32px; font-weight: 700; color: var(--primary-blue); margin: 0; }
+        button.nav-btn {
+            background-color: var(--medium-grey); color: var(--white); border: none; padding: 10px 20px;
+            font-size: 14px; font-weight: 500; border-radius: 8px; cursor: pointer; transition: background-color 0.2s;
+        }
+        button.nav-btn:hover { background-color: var(--dark-grey); }
+        .day-group { margin-bottom: 25px; }
+        .day-header {
+            font-size: 18px; font-weight: 600; color: var(--primary-blue);
+            padding-bottom: 10px; margin-bottom: 15px; border-bottom: 1px solid var(--light-grey);
+        }
+        .day-header span { font-weight: 400; color: var(--medium-grey); font-size: 14px; margin-left: 10px;}
+        .event-item {
+            display: flex; align-items: center; justify-content: space-between;
+            background-color: var(--lighter-grey); border-left: 4px solid #f0ad4e;
+            padding: 15px; border-radius: 6px; margin-bottom: 10px;
+        }
+        .event-item.is-today { border-left-color: #d9534f; }
+        .event-item p { margin: 0; font-size: 14px; }
+        .event-item .event-dossier { font-weight: 600; }
+        .event-item .event-type { color: var(--medium-grey); }
+        .event-item button {
+            background-color: var(--primary-blue); color: white; border: none; padding: 8px 12px;
+            border-radius: 5px; cursor: pointer; font-size: 12px; transition: background-color 0.2s;
+        }
+        .event-item button:hover { background-color: var(--dark-blue); }
+        .empty-state { font-size: 16px; color: var(--medium-grey); text-align: center; margin-top: 30px; padding: 20px; border: 1px dashed var(--border-color); border-radius: 8px; background-color: var(--lighter-grey); }
+    </style>
+</head>
+<body>
+    <div class="main-content">
+        <div class="header-section">
+            <h1>Agenda des rappels</h1>
+            <button id="back-to-welcome" class="nav-btn">⬅️ Retour à l'accueil</button>
+        </div>
+        <div id="agenda-list">
+            <p id="loading-message" class="empty-state">Analyse des dossiers en cours...</p>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const agendaList = document.getElementById('agenda-list');
+            const loadingMsg = document.getElementById('loading-message');
+            document.getElementById('back-to-welcome').addEventListener('click', () => window.electronAPI.goToWelcome());
+
+            const allData = await window.electronAPI.getAllDataForAgenda();
+            const events = [];
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            // Analyser toutes les données pour trouver les dates de relance
+            allData.forEach(item => {
+                for (const key in item.data) {
+                    if (key.endsWith('_date_relance') && item.data[key]) {
+                        const eventDate = new Date(item.data[key]);
+                        if (eventDate >= today) {
+                            
+                            // Essayer de trouver un nom pour l'élément (ex: nom de la banque)
+                            let itemName = item.data[key.replace('_date_relance', '_nom')] || '';
+                            let itemType = '';
+                            if(key.startsWith('banque')) itemType = 'Banque';
+                            else if(key.startsWith('retraite')) itemType = 'Caisse de retraite';
+                            else if(key.startsWith('passif_sip')) itemType = 'SIP (P237)';
+                            else if(key.startsWith('passif_dep')) itemType = 'Aides Dép.';
+                            else if(key.startsWith('passif_ehpad')) itemType = 'EHPAD';
+
+                            events.push({
+                                date: eventDate,
+                                type: `Relance ${itemType} ${itemName}`.trim(),
+                                dossierName: item.dossierName,
+                                dossierId: item.dossierId,
+                                user: item.user
+                            });
+                        }
+                    }
+                }
+            });
+
+            // Trier les événements par date
+            events.sort((a, b) => a.date - b.date);
+            loadingMsg.style.display = 'none';
+
+            if (events.length === 0) {
+                agendaList.innerHTML = `<p class="empty-state">Aucun rappel à venir.</p>`;
+                return;
+            }
+
+            // Grouper les événements par jour
+            const groupedEvents = events.reduce((acc, event) => {
+                const dateString = event.date.toISOString().split('T')[0];
+                if (!acc[dateString]) {
+                    acc[dateString] = [];
+                }
+                acc[dateString].push(event);
+                return acc;
+            }, {});
+
+            const formatDateHeader = (date) => {
+                const tomorrow = new Date(today);
+                tomorrow.setDate(tomorrow.getDate() + 1);
+                if (date.toDateString() === today.toDateString()) return "Aujourd'hui";
+                if (date.toDateString() === tomorrow.toDateString()) return "Demain";
+                return date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+            };
+
+            for (const dateString in groupedEvents) {
+                const groupDate = new Date(dateString);
+                const dayGroup = document.createElement('div');
+                dayGroup.className = 'day-group';
+                
+                const dayHeader = document.createElement('div');
+                dayHeader.className = 'day-header';
+                dayHeader.innerHTML = `${formatDateHeader(groupDate)} <span>(${groupDate.toLocaleDateString('fr-FR')})</span>`;
+                dayGroup.appendChild(dayHeader);
+
+                groupedEvents[dateString].forEach(event => {
+                    const eventItem = document.createElement('div');
+                    eventItem.className = 'event-item';
+                    if (groupDate.toDateString() === today.toDateString()) {
+                        eventItem.classList.add('is-today');
+                    }
+                    eventItem.innerHTML = `
+                        <div>
+                            <p class="event-dossier">${event.dossierName}</p>
+                            <p class="event-type">${event.type}</p>
+                        </div>
+                        <button data-id="${event.dossierId}" data-user="${event.user}">Ouvrir le dossier</button>
+                    `;
+                    dayGroup.appendChild(eventItem);
+                });
+                agendaList.appendChild(dayGroup);
+            }
+
+            agendaList.addEventListener('click', (e) => {
+                if (e.target.tagName === 'BUTTON') {
+                    const dossierId = e.target.dataset.id;
+                    const user = e.target.dataset.user || 'Alexandre TOLEDANO'; // Sécurité
+                    window.electronAPI.navigate({ dossierId, user });
+                }
+            });
+        });
+    </script>
+</body>
+</html>

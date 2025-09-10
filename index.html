@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fiche de Suivi Succession</title>
+    <style>
+        :root {
+            --primary-blue: #005f8a; --light-blue: #e6f3fa; --text-color: #212529;
+            --border-color: #dee2e6; --background-light: #f8f9fa; --background-main: #f4f7f9;
+        }
+        @page { size: A4 landscape; margin: 10mm; }
+        * { box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
+            font-size: 11px; margin: 0; background-color: var(--background-main); color: var(--text-color);
+            display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+        }
+        .main-header {
+            position: sticky; top: 0; z-index: 1000; background: white; padding: 10px 20px;
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid var(--border-color); box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            flex-shrink: 0;
+        }
+        .main-header h2 { margin: 0; font-size: 18px; color: var(--primary-blue); font-weight: 600; }
+        .controls-container { display: flex; gap: 10px; }
+        .controls-container button { 
+            padding: 8px 14px; background: var(--primary-blue); color: white; border: none; 
+            border-radius: 5px; cursor: pointer; font-size: 13px; font-weight: 500;
+            transition: all 0.2s ease;
+        }
+        .controls-container button:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(0, 95, 138, 0.2); }
+        .controls-container button.secondary { background-color: #6c757d; }
+        .controls-container button.secondary:hover { box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15); }
+        .controls-container button.is-saving { background-color: #f0ad4e; cursor: not-allowed; }
+        .controls-container button.is-success { background-color: #5cb85c; }
+        main { flex-grow: 1; overflow-y: auto; padding: 20px; }
+        .container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .section { 
+            border: 1px solid var(--border-color); padding: 12px; margin-bottom: 8px;
+            border-radius: 6px; background-color: #fff;
+        }
+        .section-title { 
+            font-weight: 600; font-size: 12px; padding: 8px 12px; margin: -12px -12px 12px -15px;
+            border-bottom: 1px solid var(--border-color); border-left: 4px solid var(--primary-blue);
+            color: var(--primary-blue);
+        }
+        .row, .row-dynamic-controls { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+        .row-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+        input[type="text"], input[type="date"], input[type="tel"], input[type="number"], select, textarea { 
+            border: 1px solid var(--border-color); font-size: 11px; padding: 5px 8px; 
+            background: #fff; width: 100%; border-radius: 4px;
+            transition: all 0.2s ease-in-out;
+        }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary-blue); box-shadow: 0 0 0 2px rgba(0, 95, 138, 0.15); }
+        textarea { min-height: 45px; }
+        input[type="number"] { width: 55px; text-align: center; }
+        input[type="checkbox"], input[type="radio"] { accent-color: var(--primary-blue); }
+        label { font-weight: 500; }
+        .compact-table { width: 100%; border-collapse: collapse; font-size: 10px; }
+        .compact-table th, .compact-table td { border: 1px solid var(--border-color); padding: 5px 6px; text-align: left; }
+        .compact-table th { background-color: var(--background-light); font-weight: 600; }
+        .compact-table input, .compact-table select { width: 100%; border: none; font-size: 10px; padding: 2px; background: transparent; }
+        .status-complete { background-color: #f0fff4 !important; }
+        .status-warning { background-color: #fffbe6 !important; }
+        .status-overdue { background-color: #ffebee !important; }
+        .hidden { display: none !important; }
+        .docs-heritier-container > span { display: none; }
+        .docs-heritier-container > span.visible { display: inline-flex; align-items: center;}
+        .representation-row td { background-color: #f8f8f8; padding-left: 15px !important; }
+        .representation-row td:first-child::before { content: '↳'; margin-right: 5px; }
+        .representation-controls-row td { background-color: var(--background-light); text-align: right; }
+        .passif-compact-container { display: flex; gap: 15px; }
+        .passif-compact-container > div { flex: 1; }
+        @media print {
+            body { height: auto; overflow: visible; }
+            .no-print { display: none !important; }
+            main { padding: 0; }
+            .section { box-shadow: none; }
+        }
+    </style>
+</head>
+<body>
+    <header class="main-header no-print">
+        <h2 id="dossier-title">Nouveau dossier</h2>
+        <div class="controls-container">
+            <button onclick="goToWelcomePage()" class="secondary">🏠 Accueil</button>
+            <button onclick="createNewDossier()">✨ Nouveau</button>
+            <button id="save-button" onclick="saveData()">💾 Enregistrer</button>
+            <button onclick="window.print()">🖨️ Imprimer / PDF</button>
+        </div>
+    </header>
+    <main>
+        <div class="container">
+            <div>
+                <div class="section">
+                    <div class="section-title">1. INFORMATIONS GÉNÉRALES</div>
+                    <div class="row"><label>Dossier N°:</label><input type="text" id="info_dossier_no"><label>Notaire/Clerc:</label><input type="text" id="info_notaire_clerc"></div>
+                    <div class="row-2col"><div><label>Ouverture:</label><input type="date" id="info_date_ouverture"></div><div><label>Décès:</label><input type="date" id="date-deces"></div></div>
+                    <div class="row"><label>Nom du Dossier:</label><input type="text" id="info_nom_dossier"></div>
+                </div>
+                <div class="section">
+                    <div class="section-title">2. LE DÉFUNT</div>
+                    <div class="row"><label>Nom/Prénoms:</label><input type="text" id="defunt_nom_prenoms"></div>
+                    <div class="row-2col"><div><label>Né le:</label><input type="date" id="defunt_date_naissance"></div><div><label>à:</label><input type="text" id="defunt_lieu_naissance"></div></div>
+                    <div class="row"><label>Dernière adresse:</label><input type="text" id="defunt_adresse"></div>
+                    <div id="situation-familiale-group">
+                        <label>Situation:</label>
+                        <input type="radio" name="situation" value="celibataire" id="defunt_sit_celibataire"><label>Célibataire</label>
+                        <input type="radio" name="situation" value="marie" id="defunt_sit_marie"><label>Marié(e)</label>
+                        <input type="radio" name="situation" value="veuf" id="defunt_sit_veuf"><label>Veuf/Veuve</label>
+                        <input type="radio" name="situation" value="divorce" id="defunt_sit_divorce"><label>Divorcé(e)</label>
+                    </div>
+                    <div>
+                        <label>Docs:</label><input type="checkbox" id="defunt_doc_ean"><label>EAN</label><input type="checkbox" id="defunt_doc_ead"><label>EAD</label><input type="checkbox" id="defunt_doc_cni"><label>CNI</label><input type="checkbox" id="defunt_doc_ldf"><label>LDF</label>
+                        <span id="docs-marie" class="hidden"><input type="checkbox" id="defunt_doc_eam"><label>EAM</label><input type="checkbox" id="defunt_doc_cm"><label>CM</label></span>
+                        <span id="docs-veuf" class="hidden"><input type="checkbox" id="defunt_doc_ead_conjoint"><label>EAD Conjoint</label></span>
+                        <span id="docs-divorce" class="hidden"><input type="checkbox" id="defunt_doc_jugement_divorce"><label>Jgt Divorce</label></span>
+                    </div>
+                </div>
+                <div class="section">
+                    <div class="section-title">3. INTERROGATION ADSN (FCDDV)</div>
+                    <input type="checkbox" id="recherche_adsn"><label>Interrogation ADSN lancée</label>
+                    <div id="adsn-details" class="hidden" style="margin-top: 8px;">
+                        <div id="presence-testament-group">
+                            <label>Présence testament:</label>
+                            <input type="radio" name="presence_testament" value="oui" id="testament_oui"><label>Oui</label>
+                            <input type="radio" name="presence_testament" value="non" id="testament_non"><label>Non</label>
+                        </div>
+                        <div id="testament-dispositions" class="hidden">
+                            <label>Dispositions testamentaires :</label><textarea id="testament_details_textarea"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="section">
+                    <div class="section-title">4. RECHERCHES ADMINISTRATIVES</div>
+                    <input type="checkbox" id="recherche_ficoba"><label>FICOBA</label>
+                    <input type="checkbox" id="recherche_ficovie"><label>FICOVIE</label>
+                    <input type="checkbox" id="recherche_ciclade"><label>Ciclade</label>
+                    <input type="checkbox" id="recherche_lcbft"><label>LCB-FT</label>
+                </div>
+                <div class="section">
+                    <div class="section-title">5. HÉRITIERS/LÉGATAIRES</div>
+                    <div class="row-dynamic-controls"><label>Nombre d'héritiers:</label><input type="number" id="numHeritiers" min="0" value="4"></div>
+                    <table class="compact-table">
+                        <thead><tr><th>Qualité</th><th>Nom/Prénoms</th><th>Situation</th><th>Documents requis</th></tr></thead>
+                        <tbody id="heritiers-table-body"></tbody>
+                    </table>
+                </div>
+                <div class="section">
+                    <div class="section-title">6. BIENS IMMOBILIERS</div>
+                    <div id="presence-immo-group">
+                        <label>Présence:</label>
+                        <input type="radio" name="presence_immo" value="oui" id="imm_oui"><label>Oui</label>
+                        <input type="radio" name="presence_immo" value="non" id="imm_non" checked><label>Non</label>
+                    </div>
+                    <div id="details-immobilier" class="hidden">
+                        <div class="row-dynamic-controls"><label>Nombre d'immeubles:</label><input type="number" id="numImmeubles" min="1" value="1"></div>
+                        <div id="conteneur-questionnaires-immo"></div>
+                    </div>
+                </div>
+            </div>
+            <div>
+                <div class="section">
+                    <div class="section-title">7. COMPTES BANCAIRES</div>
+                    <div class="row-dynamic-controls"><label>Nombre de banques:</label><input type="number" id="numBanques" min="0" value="4"></div>
+                    <table class="compact-table">
+                        <thead><tr><th>Banque</th><th>Int.</th><th>Date Int.</th><th>Relance / Montant €</th><th>Reçu</th><th>Débl.</th></tr></thead>
+                        <tbody id="banques-table-body"></tbody>
+                    </table>
+                </div>
+                <div class="section">
+                    <div class="section-title">8. CAISSES DE RETRAITE & MUTUELLES</div>
+                    <div class="row-dynamic-controls"><label>Nombre d'organismes:</label><input type="number" id="numCaissesRetraite" min="0" value="2"></div>
+                    <table class="compact-table">
+                        <thead><tr><th>Organisme</th><th>Int.</th><th>Date Int.</th><th>Relance / Montant €</th><th>Reçu</th><th>Débl.</th></tr></thead>
+                        <tbody id="retraites-table-body"></tbody>
+                    </table>
+                </div>
+                <div class="section">
+                    <div class="section-title">9. PASSIF</div>
+                    <div class="passif-compact-container">
+                        <div id="passif-sip">
+                            <label>SIP (P237):</label>
+                            <input type="checkbox" class="int-checkbox" id="passif_sip_int"><label>Int.</label>
+                            <input type="date" class="date-interrogation" id="passif_sip_date_int">
+                            <input type="checkbox" class="recu-checkbox" id="passif_sip_recu"><label>Reçu</label>
+                            <input type="date" class="date-relance" readonly id="passif_sip_date_relance">
+                            <input type="text" class="montant-passif hidden" placeholder="Montant €" id="passif_sip_montant">
+                        </div>
+                         <div id="passif-dep">
+                            <label>Dép. (Aides):</label>
+                            <input type="checkbox" class="int-checkbox" id="passif_dep_int"><label>Int.</label>
+                            <input type="date" class="date-interrogation" id="passif_dep_date_int">
+                            <input type="checkbox" class="recu-checkbox" id="passif_dep_recu"><label>Reçu</label>
+                             <input type="date" class="date-relance" readonly id="passif_dep_date_relance">
+                            <input type="text" class="montant-passif hidden" placeholder="Montant €" id="passif_dep_montant">
+                        </div>
+                    </div>
+                    <div id="passif-ehpad" style="margin-top: 10px;">
+                        <input type="radio" name="presence_ehpad" value="oui" id="ehpad_oui"><label>EHPAD</label>
+                        <input type="radio" name="presence_ehpad" value="non" id="ehpad_non" checked><label>Non</label>
+                        <div id="passif-ehpad-details" class="hidden">
+                            <input type="checkbox" class="int-checkbox" id="passif_ehpad_int"><label>Int.</label>
+                            <input type="date" class="date-interrogation" id="passif_ehpad_date_int">
+                            <input type="checkbox" class="recu-checkbox" id="passif_ehpad_recu"><label>Reçu</label>
+                            <input type="date" class="date-relance" readonly id="passif_ehpad_date_relance">
+                            <input type="text" class="montant-passif hidden" placeholder="Montant €" id="passif_ehpad_montant">
+                        </div>
+                    </div>
+                </div>
+                <div class="section">
+                    <div class="section-title">10. DÉLAIS & ACTES</div>
+                    <div class="row"><label>Décl. succession:</label><input type="checkbox" id="checkbox-ds-oui"><label>Oui</label><input type="checkbox" id="checkbox-ds-non"><label>Non</label><label>Date limite:</label><input type="date" id="date-limite-ds" readonly></div>
+                    <div><label>Notoriété:</label><input type="checkbox" id="acte_notoriete_afaire"><label>À faire</label><input type="checkbox" id="acte_notoriete_faite"><label>Faite</label><input type="checkbox" id="acte_notoriete_signee"><label>Signée</label></div>
+                    <div id="ligne-attestation-propriete" class="hidden"><label>Attes. Propriété:</label><input type="checkbox" id="acte_ap_afaire"><label>À faire</label><input type="checkbox" id="acte_ap_faite"><label>Faite</label><input type="checkbox" id="acte_ap_signee"><label>Signée</label></div>
+                </div>
+                <div class="section hidden" id="section-declaration-succession">
+                    <div class="section-title">11. DÉCLARATION SUCCESSION</div>
+                    <div class="row"><label>Date DS:</label><input type="date" id="date-ds-recap" readonly></div>
+                    <div><label>Process:</label><input type="checkbox" id="ds_process_projet"><label>Projet</label><input type="checkbox" id="ds_process_valide"><label>Validé</label><input type="checkbox" id="ds_process_depose"><label>Déposé</label><input type="checkbox" id="ds_process_paye"><label>Payé</label></div>
+                </div>
+                <div class="section">
+                    <div class="section-title">12. NOTES GÉNÉRALES</div>
+                    <textarea id="notes_generales" style="width: 100%; min-height: 150px;"></textarea>
+                </div>
+            </div>
+        </div>
+    </main>
+    
+    <script>
+        // ---- FONCTIONS DE L'APPLICATION CLOUD (CORRIGÉES) ----
+        let currentDossierId = null;
+        let currentUser = null; 
+
+        function goToWelcomePage() { window.electronAPI.goToWelcome(); }
+
+        function createNewDossier() {
+            if (confirm("Êtes-vous sûr de vouloir créer un nouveau dossier ? Les modifications non enregistrées seront perdues.")) {
+                window.electronAPI.createNewDossier(currentUser);
+            }
+        }
+
+        async function saveData() {
+            const saveButton = document.getElementById('save-button');
+            if (saveButton.classList.contains('is-saving')) return;
+            saveButton.textContent = 'Enregistrement...';
+            saveButton.classList.remove('is-success');
+            saveButton.classList.add('is-saving');
+            try {
+                const data = {};
+                document.querySelectorAll('[id]').forEach(el => {
+                    if ((el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') && el.id) {
+                        data[el.id] = (el.type === 'checkbox' || el.type === 'radio') ? el.checked : el.value;
+                    }
+                });
+                const result = await window.electronAPI.saveData({ dossierId: currentDossierId, data: data });
+                if (result.success) {
+                    if (currentDossierId === 'new') {
+                        currentDossierId = result.newDossierId;
+                        const newTitle = document.getElementById('info_nom_dossier').value || "Dossier sans nom";
+                        document.title = `Suivi Succession - ${newTitle}`;
+                        document.getElementById('dossier-title').textContent = newTitle;
+                    }
+                    saveButton.textContent = '✓ Enregistré !';
+                    saveButton.classList.remove('is-saving');
+                    saveButton.classList.add('is-success');
+                    setTimeout(() => {
+                        saveButton.textContent = '💾 Enregistrer';
+                        saveButton.classList.remove('is-success');
+                    }, 2000);
+                } else {
+                    throw new Error("La sauvegarde a échoué côté serveur.");
+                }
+            } catch (error) {
+                console.error("Erreur lors de la sauvegarde :", error);
+                alert(`Une erreur est survenue lors de la sauvegarde : ${error.message}`);
+                saveButton.textContent = '💾 Enregistrer';
+                saveButton.classList.remove('is-saving');
+                saveButton.classList.remove('is-success');
+            }
+        }
+        
+        async function loadDossierData(dossierId) {
+            try {
+                const { dossier: dossierData, heritiers: heritiersData } = await window.electronAPI.getDossierDetails(dossierId);
+                if (!dossierData) throw new Error("Dossier non trouvé.");
+                ['numHeritiers', 'numBanques', 'numCaissesRetraite', 'numImmeubles'].forEach(id => {
+                    const count = id === 'numHeritiers' ? heritiersData.length : (dossierData[id] || 0);
+                    document.getElementById(id).value = count;
+                    document.getElementById(id).dispatchEvent(new Event('input'));
+                });
+                setTimeout(() => {
+                    for (const id in dossierData) {
+                        const el = document.getElementById(id);
+                        if (el) {
+                            if (el.type === 'checkbox' || el.type === 'radio') el.checked = dossierData[id];
+                            else el.value = dossierData[id];
+                            el.dispatchEvent(new Event('change', { bubbles: true }));
+                        }
+                    }
+                    heritiersData.forEach((h, i) => {
+                        for(const key in h){
+                            const fieldName = (key === 'nom_prenoms') ? 'nom' : key;
+                            const elId = `heritier_${i}_${fieldName}`;
+                            const el = document.getElementById(elId);
+                            if(el) {
+                                if (el.type === 'checkbox' || el.type === 'radio') el.checked = h[key];
+                                else el.value = h[key];
+                            }
+                        }
+                        document.getElementById(`heritier_${i}_situation`)?.dispatchEvent(new Event('change'));
+                    });
+                    document.querySelectorAll('.montant-actif, .montant-passif').forEach(el => el.dispatchEvent(new Event('blur')));
+                    const dossierTitle = dossierData.info_nom_dossier || "Dossier sans nom";
+                    document.getElementById('dossier-title').textContent = dossierTitle;
+                    document.title = `Suivi Succession - ${dossierTitle}`;
+                    updateAllStatuses();
+                }, 150);
+            } catch (error) {
+                console.error("Erreur chargement:", error);
+                document.getElementById('dossier-title').textContent = "Erreur de chargement";
+            }
+        }
+
+        function formatCurrency(value) { if (!value) return ''; let number = parseFloat(String(value).replace(/[^0-9,.-]+/g, '').replace(',', '.')); if (isNaN(number)) return ''; return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 }).format(number); }
+        function genererTableauSimple(tbodyId, numInputId, rowContentCallback) { const tbody = document.getElementById(tbodyId); const targetCount = parseInt(document.getElementById(numInputId).value, 10) || 0; const currentCount = tbody.children.length; if (targetCount > currentCount) { for (let i = currentCount; i < targetCount; i++) { const tr = document.createElement('tr'); tr.innerHTML = rowContentCallback(i); tbody.appendChild(tr); } } else if (targetCount < currentCount) { for (let i = currentCount; i > targetCount; i--) { tbody.removeChild(tbody.lastElementChild); } } attacherEventListenersTables(); }
+        function genererTableauHeritiers() { const tbody = document.getElementById('heritiers-table-body'); const targetCount = parseInt(document.getElementById('numHeritiers').value, 10); const currentCount = tbody.querySelectorAll('.heritier-main-row').length; if (targetCount > currentCount) { for (let i = currentCount; i < targetCount; i++) { const mainRow = document.createElement('tr'); mainRow.className = 'heritier-main-row'; mainRow.dataset.rowIndex = i; mainRow.innerHTML = `<td>${getQualiteDropdownHTML(`heritier_${i}_qualite`)}</td><td><input type="text" class="heritier-nom" data-row-index="${i}" id="heritier_${i}_nom"></td><td><select class="situation-heritier-select" data-doc-container-id="docs-heritier-${i}" id="heritier_${i}_situation"><option value="celibataire">Célibataire</option><option value="marie">Marié(e)</option><option value="divorce">Divorcé(e)</option><option value="veuf">Veuf/Veuve</option><option value="decede">Décédé(e)</option></select></td><td><div class="docs-heritier-container" id="docs-heritier-${i}">${getDocSpansHTML(`heritier_${i}`)}</div></td>`; const representationControlsRow = document.createElement('tr'); representationControlsRow.className = 'representation-controls-row hidden'; representationControlsRow.id = `representation-controls-${i}`; representationControlsRow.innerHTML = `<td colspan="4"><label>Nombre de représentants:</label> <input type="number" min="0" value="0" class="num-representants" data-row-index="${i}" id="heritier_${i}_num_representants"></td>`; const representationContainerRow = document.createElement('tr'); representationContainerRow.className = 'representation-container-row hidden'; representationContainerRow.id = `representation-container-${i}`; representationContainerRow.innerHTML = `<td colspan="4"><table class="compact-table" style="width:100%;"><tbody></tbody></table></td>`; tbody.append(mainRow, representationControlsRow, representationContainerRow); } } else if (targetCount < currentCount) { for (let i = currentCount; i > targetCount; i--) { tbody.removeChild(tbody.lastElementChild); tbody.removeChild(tbody.lastElementChild); tbody.removeChild(tbody.lastElementChild); } } attacherEventListenersHeritiers(); }
+        function genererTableauBanques() { genererTableauSimple('banques-table-body', 'numBanques', i => `<td><input type="text" id="banque_${i}_nom"></td><td><input type="checkbox" class="int-checkbox-table" id="banque_${i}_int"></td><td><input type="date" class="date-interrogation-table" id="banque_${i}_date_int"></td><td><input type="date" class="date-relance-table" readonly id="banque_${i}_date_relance"><input type="text" class="montant-actif hidden" id="banque_${i}_montant"></td><td><input type="checkbox" class="recu-checkbox-table" id="banque_${i}_recu"></td><td><input type="checkbox" id="banque_${i}_debl"></td>`); }
+        function genererTableauRetraites() { genererTableauSimple('retraites-table-body', 'numCaissesRetraite', i => `<td><input type="text" id="retraite_${i}_nom"></td><td><input type="checkbox" class="int-checkbox-table" id="retraite_${i}_int"></td><td><input type="date" class="date-interrogation-table" id="retraite_${i}_date_int"></td><td><input type="date" class="date-relance-table" readonly id="retraite_${i}_date_relance"><input type="text" class="montant-actif hidden" id="retraite_${i}_montant"></td><td><input type="checkbox" class="recu-checkbox-table" id="retraite_${i}_recu"></td><td><input type="checkbox" id="retraite_${i}_debl"></td>`); }
+        function setupPassifLogic(rowId) { const row = document.getElementById(rowId); if (!row || row.dataset.listener) return; row.dataset.listener = 'true'; const intCb = row.querySelector('.int-checkbox'); const dateInput = row.querySelector('.date-interrogation'); const relanceInput = row.querySelector('.date-relance'); const recuCb = row.querySelector('.recu-checkbox'); const montantInput = row.querySelector('.montant-passif'); const setRelance = () => { if (dateInput.value) { const d = new Date(dateInput.value); d.setDate(d.getDate() + 15); relanceInput.value = d.toISOString().split('T')[0]; } else { relanceInput.value = ''; } }; intCb.addEventListener('change', () => { if (intCb.checked && !dateInput.value) dateInput.value = new Date().toISOString().split('T')[0]; else if (!intCb.checked) dateInput.value = ''; setRelance(); }); dateInput.addEventListener('change', setRelance); recuCb.addEventListener('change', () => { relanceInput.classList.toggle('hidden', recuCb.checked); montantInput?.classList.toggle('hidden', !recuCb.checked); if (!recuCb.checked) montantInput.value = ''; }); montantInput?.addEventListener('blur', e => e.target.value = formatCurrency(e.target.value)); recuCb.dispatchEvent(new Event('change')); }
+        function attacherEventListenersTables() { document.querySelectorAll('#banques-table-body tr, #retraites-table-body tr').forEach(row => { if(row.dataset.listener) return; row.dataset.listener = 'true'; const intCb = row.querySelector('.int-checkbox-table'); const dateInput = row.querySelector('.date-interrogation-table'); const relanceInput = row.querySelector('.date-relance-table'); const recuCb = row.querySelector('.recu-checkbox-table'); const montantInput = row.querySelector('.montant-actif'); const setRelance = () => { if (dateInput.value) { const d = new Date(dateInput.value); d.setDate(d.getDate() + 15); relanceInput.value = d.toISOString().split('T')[0]; } else { relanceInput.value = ''; } }; intCb.addEventListener('change', () => { if (intCb.checked && !dateInput.value) dateInput.value = new Date().toISOString().split('T')[0]; else if (!intCb.checked) dateInput.value = ''; setRelance(); }); dateInput.addEventListener('change', setRelance); recuCb.addEventListener('change', () => { relanceInput.classList.toggle('hidden', recuCb.checked); montantInput.classList.toggle('hidden', !recuCb.checked); if (!recuCb.checked) montantInput.value = ''; }); montantInput.addEventListener('blur', e => e.target.value = formatCurrency(e.target.value)); recuCb.dispatchEvent(new Event('change')); }); document.querySelectorAll('.montant-actif:not([data-listener-blur])').forEach(input => { input.dataset.listenerBlur = 'true'; input.addEventListener('blur', e => e.target.value = formatCurrency(e.target.value)); input.addEventListener('input', calculerTotalActif); }); }
+        function getQualiteDropdownHTML(id) { return `<select id="${id}"><option value=""></option><option value="conjoint_survivant">Conjoint survivant</option><option value="enfant">Enfant</option><option value="petit_enfant">Petit-enfant</option><option value="pere_mere">Père/Mère</option><option value="frere_soeur">Frère/Soeur</option><option value="legataire">Légataire</option></select>`; }
+        function getDocSpansHTML(baseId) { return `<span class="visible"><input type="checkbox" id="${baseId}_doc_ean"><label>EAN</label></span><span class="visible"><input type="checkbox" id="${baseId}_doc_cni"><label>CNI</label></span><span data-situation="marie"><input type="checkbox" id="${baseId}_doc_eam"><label>EAM</label></span><span data-situation="marie"><input type="checkbox" id="${baseId}_doc_cm"><label>CM</label></span><span data-situation="celibataire marie divorce veuf"><input type="checkbox" id="${baseId}_doc_qec"><label>QEC</label></span><span data-situation="celibataire marie divorce veuf"><input type="checkbox" id="${baseId}_doc_mg"><label>MG</label></span><span data-situation="veuf"><input type="checkbox" id="${baseId}_doc_ead_conjoint"><label>EAD Conjoint</label></span><span data-situation="divorce"><input type="checkbox" id="${baseId}_doc_jgt_divorce"><label>Jgt Divorce</label></span><span data-situation="decede"><input type="checkbox" id="${baseId}_doc_ead"><label>EAD</label></span>`; }
+        function gererRepresentation(event) { const numInput = event.target; const mainRowIndex = numInput.dataset.rowIndex; const containerTbody = document.querySelector(`#representation-container-${mainRowIndex} tbody`); const targetCount = parseInt(numInput.value, 10); const currentCount = containerTbody.children.length; const nomHeritierPrincipal = document.getElementById(`heritier_${mainRowIndex}_nom`).value; if (targetCount > currentCount) { for (let j = currentCount; j < targetCount; j++) { const tr = document.createElement('tr'); tr.className = 'representation-row'; const baseId = `heritier_${mainRowIndex}_rep_${j}`; const docContainerId = `docs-${baseId}`; tr.innerHTML = `<td><input type="text" readonly id="${baseId}_qualite" value="Représentant de ${nomHeritierPrincipal}"></td><td><input type="text" placeholder="Nom/Prénom" id="${baseId}_nom"></td><td><select class="situation-heritier-select" data-doc-container-id="${docContainerId}" id="${baseId}_situation"><option value="celibataire">Célibataire</option><option value="marie">Marié(e)</option><option value="divorce">Divorcé(e)</option><option value="veuf">Veuf/Veuve</option><option value="decede">Décédé(e)</option></select></td><td><div class="docs-heritier-container" id="${docContainerId}">${getDocSpansHTML(baseId)}</div></td>`; containerTbody.appendChild(tr); } } else if (targetCount < currentCount) { for (let j = currentCount; j > targetCount; j--) { containerTbody.removeChild(containerTbody.lastElementChild); } } attacherEventListenersHeritiers(); }
+        function updateDocSpans(selectElement) { const selectedSituation = selectElement.value; const docContainerId = selectElement.dataset.docContainerId; const docContainer = document.getElementById(docContainerId); if(docContainer) { docContainer.querySelectorAll('span[data-situation]').forEach(span => { span.classList.remove('visible'); }); docContainer.querySelectorAll(`span[data-situation*="${selectedSituation}"]`).forEach(span => { span.classList.add('visible'); }); } }
+        function gererSituationHeritier(event) { const select = event.target; updateDocSpans(select); if (select.id.startsWith('heritier_') && !select.id.includes('_rep_')) { const rowIndex = select.id.split('_')[1]; const controlsRow = document.getElementById(`representation-controls-${rowIndex}`); const containerRow = document.getElementById(`representation-container-${rowIndex}`); if (controlsRow && containerRow) { const isDeceased = select.value === 'decede'; controlsRow.classList.toggle('hidden', !isDeceased); containerRow.classList.toggle('hidden', !isDeceased); } } }
+        function calculerDateLimiteDS() { const dateLimiteInput = document.getElementById('date-limite-ds'); const dateDsRecapInput = document.getElementById('date-ds-recap'); const dateDeces = document.getElementById('date-deces').value; if (!dateDeces) { dateLimiteInput.value = ''; dateDsRecapInput.value = ''; return; } const date = new Date(dateDeces); date.setMonth(date.getMonth() + 7); date.setDate(0); const dateLimiteStr = date.toISOString().split('T')[0]; dateLimiteInput.value = dateLimiteStr; dateDsRecapInput.value = dateLimiteStr; }
+        function updateAllStatuses() { const today = new Date(); today.setHours(0, 0, 0, 0); document.querySelectorAll('.date-relance, .date-relance-table').forEach(relanceInput => { const row = relanceInput.closest('div, tr'); const recuCheckbox = row.querySelector('.recu-checkbox, .recu-checkbox-table'); row.classList.remove('status-warning', 'status-overdue'); if (recuCheckbox && recuCheckbox.checked) return; const relanceDateStr = relanceInput.value; if (!relanceDateStr) return; const relanceDate = new Date(relanceDateStr); const diffTime = relanceDate.getTime() - today.getTime(); const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); if (diffDays < 0) { row.classList.add('status-overdue'); } else if (diffDays <= 7) { row.classList.add('status-warning'); } }); document.querySelectorAll('.heritier-main-row, .representation-row').forEach(row => { const docContainer = row.querySelector('.docs-heritier-container'); if (!docContainer) return; const visibleCheckboxes = docContainer.querySelectorAll('span.visible input[type="checkbox"]'); if (visibleCheckboxes.length === 0) { row.classList.remove('status-complete'); return; } const allChecked = Array.from(visibleCheckboxes).every(cb => cb.checked); if (allChecked) { row.classList.add('status-complete'); } else { row.classList.remove('status-complete'); } }); }
+        function attacherEventListenersHeritiers() { document.querySelectorAll('.situation-heritier-select:not([data-listener])').forEach(select => { select.dataset.listener = 'true'; select.addEventListener('change', gererSituationHeritier); select.dispatchEvent(new Event('change')); }); document.querySelectorAll('.num-representants:not([data-listener])').forEach(input => { input.dataset.listener = 'true'; input.addEventListener('input', gererRepresentation); input.dispatchEvent(new Event('input')); }); document.querySelectorAll('.heritier-nom:not([data-listener])').forEach(input => { input.dataset.listener = 'true'; input.addEventListener('input', (e) => { const mainRowIndex = e.target.dataset.rowIndex; const newName = e.target.value; document.querySelectorAll(`[id^="heritier_${mainRowIndex}_rep_"][id$="_qualite"]`).forEach(repQualiteInput => { repQualiteInput.value = `Représentant de ${newName}`; }); }); }); }
+        function genererBlocs(containerId, numInputId, blockContentCallback) { const container = document.getElementById(containerId); const targetCount = parseInt(document.getElementById(numInputId).value, 10); const currentCount = container.children.length; if (targetCount > currentCount) { for (let i = currentCount; i < targetCount; i++) { const div = document.createElement('div'); div.innerHTML = blockContentCallback(i); container.appendChild(div); } } else if (targetCount < currentCount) { for (let i = currentCount; i > targetCount; i--) { container.removeChild(container.lastElementChild); } } }
+        function genererQuestionnairesImmo() { genererBlocs('conteneur-questionnaires-immo', 'numImmeubles', i => `<div class="immo-questionnaire"><div class="row"><strong>Immeuble ${i+1}</strong></div><div class="row"><label>Adresse:</label><input type="text" class="input-long" id="immo_${i}_adresse"></div><div class="checkbox-group"><label>Docs:</label><input type="checkbox" id="immo_${i}_doc_fiche"><label>Fiche</label><input type="checkbox" id="immo_${i}_doc_m1"><label>M1</label><input type="checkbox" id="immo_${i}_doc_etat_hyp"><label>État hyp</label><input type="checkbox" id="immo_${i}_doc_titre"><label>Titre</label><input type="checkbox" id="immo_${i}_doc_eval"><label>Éval</label></div><div class="row"><label>Valeur:</label><input type="text" class="input-medium montant-actif" id="immo_${i}_valeur"></div></div>`); attacherEventListenersTables(); }
+        function gererChampsSituationMatrimoniale() {['marie', 'veuf', 'divorce'].forEach(s => document.getElementById(`docs-${s}`).classList.add('hidden')); const selected = document.querySelector('input[name="situation"]:checked')?.value; if(selected) document.getElementById(`docs-${selected}`)?.classList.remove('hidden'); }
+        function gererChampsImmobilier() { const show = document.getElementById('imm_oui').checked; document.getElementById('details-immobilier').classList.toggle('hidden', !show); document.getElementById('ligne-attestation-propriete').classList.toggle('hidden', !show); calculerTotalActif(); }
+        function gererSectionDeclaration() { document.getElementById('section-declaration-succession').classList.toggle('hidden', !document.getElementById('checkbox-ds-oui').checked); }
+        function gererAffichageEhpad() { document.getElementById('passif-ehpad-details').classList.toggle('hidden', !document.getElementById('ehpad_oui').checked); }
+        function calculerTotalActif() { let totalActif = 0; document.querySelectorAll('.montant-actif').forEach(input => { const val = parseFloat(String(input.value).replace(/[^0-9,.-]+/g, '').replace(',', '.')); if(!isNaN(val)) totalActif += val; }); const dsOui = document.getElementById('checkbox-ds-oui'); const dsNon = document.getElementById('checkbox-ds-non'); if (totalActif > 50000) { dsOui.checked = true; dsNon.checked = false; } else { dsOui.checked = false; dsNon.checked = true; } gererSectionDeclaration(); }
+        function gererSectionADSN() { const adsnChecked = document.getElementById('recherche_adsn').checked; const adsnDetails = document.getElementById('adsn-details'); adsnDetails.classList.toggle('hidden', !adsnChecked); if (!adsnChecked) { document.getElementById('testament-dispositions').classList.add('hidden'); } gererDispositionsTestament(); }
+        function gererDispositionsTestament() { const testamentOui = document.getElementById('testament_oui').checked; document.getElementById('testament-dispositions').classList.toggle('hidden', !testamentOui); }
+        document.addEventListener('DOMContentLoaded', function() { const params = new URLSearchParams(window.location.search); currentDossierId = params.get('dossierId'); currentUser = params.get('user'); if (currentUser && currentDossierId === 'new') document.getElementById('info_notaire_clerc').value = currentUser; if (currentDossierId === 'new') { document.title = "Suivi Succession - Nouveau dossier"; document.getElementById('dossier-title').textContent = "Nouveau dossier"; genererTableauHeritiers(); genererTableauBanques(); genererTableauRetraites(); genererQuestionnairesImmo(); } else if (currentDossierId) { document.title = `Chargement du dossier...`; document.getElementById('dossier-title').textContent = "Chargement..."; loadDossierData(currentDossierId); }
+        ['numHeritiers', 'numBanques', 'numCaissesRetraite', 'numImmeubles'].forEach(id => { document.getElementById(id).addEventListener('input', { 'numHeritiers': genererTableauHeritiers, 'numBanques': genererTableauBanques, 'numCaissesRetraite': genererTableauRetraites, 'numImmeubles': genererQuestionnairesImmo }[id]); });
+        document.getElementById('situation-familiale-group').addEventListener('change', gererChampsSituationMatrimoniale); document.getElementById('presence-immo-group').addEventListener('change', gererChampsImmobilier); document.getElementById('checkbox-ds-oui').addEventListener('change', gererSectionDeclaration); document.getElementById('checkbox-ds-non').addEventListener('change', gererSectionDeclaration); document.getElementById('date-deces').addEventListener('change', calculerDateLimiteDS); setupPassifLogic('passif-sip'); setupPassifLogic('passif-dep'); setupPassifLogic('passif-ehpad'); document.getElementById('passif-ehpad').addEventListener('change', gererAffichageEhpad); document.getElementById('recherche_adsn').addEventListener('change', gererSectionADSN); document.getElementById('presence-testament-group').addEventListener('change', gererDispositionsTestament); document.body.addEventListener('change', e => { if (e.target.matches('input[type="checkbox"], select')) setTimeout(updateAllStatuses, 50); });
+        gererChampsImmobilier(); gererChampsSituationMatrimoniale(); calculerTotalActif(); gererAffichageEhpad(); calculerDateLimiteDS(); gererSectionADSN(); updateAllStatuses(); });
+    </script>
+</body>
+</html>

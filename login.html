@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Connexion - Suivi de Succession</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        :root {
+            --primary-blue: #005f8a;
+            --dark-blue: #00334a;
+            --light-grey: #e9ecef;
+            --white: #ffffff;
+            --danger-red: #d9534f;
+        }
+        body {
+            font-family: 'Inter', sans-serif; margin: 0; background: linear-gradient(135deg, var(--dark-blue) 0%, var(--primary-blue) 100%);
+            display: flex; justify-content: center; align-items: center; min-height: 100vh;
+        }
+        .login-container {
+            background-color: var(--white); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            padding: 40px; width: 100%; max-width: 400px; text-align: center;
+        }
+        h1 { font-size: 28px; color: var(--primary-blue); margin-bottom: 30px; }
+        .input-group { margin-bottom: 20px; text-align: left; }
+        label { font-weight: 500; font-size: 14px; margin-bottom: 5px; display: block; }
+        input {
+            width: 100%; padding: 12px; font-size: 16px; border-radius: 6px; 
+            border: 1px solid var(--light-grey); box-sizing: border-box;
+        }
+        button {
+            width: 100%; background-color: var(--primary-blue); color: var(--white); border: none;
+            padding: 15px; font-size: 16px; font-weight: 500; border-radius: 8px; cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        button:hover { background-color: var(--dark-blue); }
+        #error-message { color: var(--danger-red); margin-top: 15px; min-height: 20px; }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <h1>Connexion</h1>
+        <div class="input-group">
+            <label for="email">Adresse e-mail</label>
+            <input type="email" id="email" required>
+        </div>
+        <div class="input-group">
+            <label for="password">Mot de passe</label>
+            <input type="password" id="password" required>
+        </div>
+        <button id="login-btn">Se connecter</button>
+        <p id="error-message"></p>
+    </div>
+
+    <script>
+        document.getElementById('login-btn').addEventListener('click', () => {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const errorMessage = document.getElementById('error-message');
+
+            if (!email || !password) {
+                errorMessage.textContent = 'Veuillez remplir tous les champs.';
+                return;
+            }
+
+            // On envoie les identifiants au processus principal pour la connexion
+            window.electronAPI.login({ email, password });
+        });
+
+        // Le processus principal nous dira si la connexion a échoué
+        window.electronAPI.onLoginResult((result) => {
+            if (!result.success) {
+                errorMessage.textContent = result.message || 'Email ou mot de passe incorrect.';
+            }
+        });
+    </script>
+</body>
+</html>
